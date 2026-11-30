@@ -1,4 +1,4 @@
-name: Build Acid303 VST3
+name: MAZVA-VST3-Windows
 
 on:
   push:
@@ -19,5 +19,5 @@ jobs:
       - name: Upload VST3
         uses: actions/upload-artifact@v4
         with:
-          name: Acid303-VST3-Windows
-          path: build/Acid303_artefacts/Release/VST3/Acid303.vst3
+          name: MAZVA-VST3-Windows
+          path: build/MAZVA_artefacts/Release/VST3/MAZVA.vst3
