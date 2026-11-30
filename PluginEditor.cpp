@@ -572,10 +572,35 @@ void Acid303Editor::paint (juce::Graphics& g)
     for (const auto& p : panels)
         drawPanel (g, p);
 
-    // Logo
-    g.setColour (textLight);
-    g.setFont (makeFont (46.0f, juce::Font::bold | juce::Font::italic));
-    g.drawText ("MAZVA", logoRect, juce::Justification::centred);
+    // Logo estilo placa: recuadro oscuro con borde, letras gruesas separadas y subrayado
+    {
+        const auto badge = juce::Rectangle<float> (0.0f, 0.0f, 190.0f, 42.0f)
+                               .withCentre (logoRect.toFloat().getCentre());
+
+        g.setColour (juce::Colour (0x99000000));
+        g.fillRoundedRectangle (badge.translated (0.0f, 2.0f), 4.0f);
+
+        g.setGradientFill (juce::ColourGradient (juce::Colour (0xff17181b), badge.getX(), badge.getY(),
+                                                 juce::Colour (0xff09090a), badge.getX(), badge.getBottom(), false));
+        g.fillRoundedRectangle (badge, 4.0f);
+        g.setColour (juce::Colour (0xff8b9097));
+        g.drawRoundedRectangle (badge.reduced (0.5f), 4.0f, 1.5f);
+
+        const auto logoFont = makeFont (25.0f, juce::Font::bold).withExtraKerningFactor (0.22f);
+        const juce::String logoText ("MAZVA");
+
+        juce::GlyphArrangement ga;
+        ga.addLineOfText (logoFont, logoText, 0.0f, 0.0f);
+        const float textW = ga.getBoundingBox (0, -1, true).getWidth();
+
+        g.setColour (textLight);
+        g.setFont (logoFont);
+        g.drawText (logoText, badge.withTrimmedBottom (4.0f), juce::Justification::centred);
+
+        // Subrayado
+        const float ux = badge.getCentreX() - textW * 0.5f;
+        g.fillRect (ux, badge.getBottom() - 11.0f, textW, 2.0f);
+    }
 
     g.setColour (juce::Colour (0xff8a8f96));
     g.setFont (makeFont (12.0f));
