@@ -1,5 +1,7 @@
 #pragma once
 #include <juce_audio_processors/juce_audio_processors.h>
+#include <array>
+#include <atomic>
 #include <vector>
 #include <utility>
 
@@ -39,7 +41,7 @@ public:
     juce::AudioProcessorEditor* createEditor() override;
     bool hasEditor() const override { return true; }
 
-    const juce::String getName() const override { return "Acid303"; }
+    const juce::String getName() const override { return "MAZVA"; }
     bool acceptsMidi() const override { return true; }
     bool producesMidi() const override { return false; }
     bool isMidiEffect() const override { return false; }
@@ -53,6 +55,18 @@ public:
 
     void getStateInformation (juce::MemoryBlock& destData) override;
     void setStateInformation (const void* data, int sizeInBytes) override;
+
+    // Presets
+    static juce::StringArray getFactoryPresetNames();
+    void loadFactoryPreset (int index);
+    juce::File getUserPresetDir() const;
+    juce::Array<juce::File> getUserPresetFiles() const;
+    bool saveUserPreset (const juce::String& name);
+    bool loadUserPreset (const juce::File& file);
+    juce::String getCurrentPresetName() const { return currentPresetName; }
+
+    // Osciloscopio de la pantalla: copia las últimas muestras de salida en orden cronológico
+    void copyScope (float* dest, int numToCopy) const;
 
     juce::AudioProcessorValueTreeState apvts;
 
@@ -87,4 +101,12 @@ private:
 
     // Reverb
     juce::Reverb reverb;
+
+    // Presets
+    juce::String currentPresetName { "Init" };
+
+    // Buffer circular para el osciloscopio
+    static constexpr int scopeSize = 4096;
+    std::array<std::atomic<float>, scopeSize> scopeBuf;
+    std::atomic<int> scopeWrite { 0 };
 };

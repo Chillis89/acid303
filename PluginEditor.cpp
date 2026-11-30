@@ -3,9 +3,9 @@
 
 namespace
 {
-    const juce::Colour inkColour    (0xff1f2226);
-    const juce::Colour panelColour  (0xffdfe2e5);
-    const juce::Colour accentBlue   (0xff2f8fe8);
+    const juce::Colour textLight   (0xffe8eaed);
+    const juce::Colour textDim     (0xffc3c7cc);
+    const juce::Colour accentGreen (0xff2f855a);
 
     juce::Font makeFont (float size, int style = juce::Font::plain)
     {
@@ -16,12 +16,25 @@ namespace
 //==============================================================================
 RetroLookAndFeel::RetroLookAndFeel()
 {
-    setColour (juce::ComboBox::textColourId, inkColour);
+    setColour (juce::ComboBox::textColourId, textLight);
     setColour (juce::ComboBox::outlineColourId, juce::Colours::transparentBlack);
-    setColour (juce::PopupMenu::backgroundColourId, juce::Colour (0xffeef0f2));
-    setColour (juce::PopupMenu::textColourId, inkColour);
-    setColour (juce::PopupMenu::highlightedBackgroundColourId, accentBlue);
+    setColour (juce::PopupMenu::backgroundColourId, juce::Colour (0xff1b1d20));
+    setColour (juce::PopupMenu::textColourId, textLight);
+    setColour (juce::PopupMenu::headerTextColourId, textDim);
+    setColour (juce::PopupMenu::highlightedBackgroundColourId, accentGreen);
     setColour (juce::PopupMenu::highlightedTextColourId, juce::Colours::white);
+
+    setColour (juce::TextButton::textColourOffId, textLight);
+    setColour (juce::TextButton::textColourOnId, juce::Colours::white);
+
+    setColour (juce::AlertWindow::backgroundColourId, juce::Colour (0xff25272b));
+    setColour (juce::AlertWindow::textColourId, textLight);
+    setColour (juce::AlertWindow::outlineColourId, juce::Colour (0xff4a4e54));
+    setColour (juce::TextEditor::backgroundColourId, juce::Colour (0xff131417));
+    setColour (juce::TextEditor::textColourId, textLight);
+    setColour (juce::TextEditor::outlineColourId, juce::Colour (0xff4a4e54));
+    setColour (juce::TextEditor::focusedOutlineColourId, accentGreen);
+    setColour (juce::TextEditor::highlightColourId, accentGreen);
 }
 
 void RetroLookAndFeel::drawRotarySlider (juce::Graphics& g, int x, int y, int w, int h,
@@ -35,43 +48,57 @@ void RetroLookAndFeel::drawRotarySlider (juce::Graphics& g, int x, int y, int w,
     const float body  = R * 0.68f;
     const float angle = startAngle + pos * (endAngle - startAngle);
 
-    // Marcas alrededor
-    g.setColour (juce::Colour (0xff5a5f66));
+    // Anillo de lucecitas: se encienden en verde hasta el valor actual
     for (int i = 0; i <= 10; ++i)
     {
-        const float a  = startAngle + (endAngle - startAngle) * (float) i / 10.0f;
-        const float tr = R * 0.93f;
-        g.fillEllipse (c.x + std::sin (a) * tr - 1.4f, c.y - std::cos (a) * tr - 1.4f, 2.8f, 2.8f);
+        const float frac = (float) i / 10.0f;
+        const float a    = startAngle + (endAngle - startAngle) * frac;
+        const float tr   = R * 0.93f;
+        const float px   = c.x + std::sin (a) * tr;
+        const float py   = c.y - std::cos (a) * tr;
+
+        if (frac <= pos + 0.001f)
+        {
+            g.setColour (accentGreen.withAlpha (0.35f));
+            g.fillEllipse (px - 4.2f, py - 4.2f, 8.4f, 8.4f);
+            g.setColour (accentGreen.brighter (0.3f));
+            g.fillEllipse (px - 2.2f, py - 2.2f, 4.4f, 4.4f);
+        }
+        else
+        {
+            g.setColour (juce::Colour (0xff3a3d42));
+            g.fillEllipse (px - 1.5f, py - 1.5f, 3.0f, 3.0f);
+        }
     }
 
-    // Arco activo (azul)
+    // Arco activo
     juce::Path arc;
     arc.addCentredArc (c.x, c.y, R * 0.80f, R * 0.80f, 0.0f, startAngle, angle, true);
-    g.setColour (accentBlue);
-    g.strokePath (arc, juce::PathStrokeType (3.0f, juce::PathStrokeType::curved,
+    g.setColour (accentGreen);
+    g.strokePath (arc, juce::PathStrokeType (2.5f, juce::PathStrokeType::curved,
                                              juce::PathStrokeType::rounded));
 
-    // Sombra y cuerpo
-    g.setColour (juce::Colour (0x45000000));
+    // Sombra y cuerpo metálico oscuro
+    g.setColour (juce::Colour (0x99000000));
     g.fillEllipse (c.x - body + 1.0f, c.y - body + 3.0f, body * 2.0f, body * 2.0f);
 
-    g.setGradientFill (juce::ColourGradient (juce::Colour (0xfffbfbfc), c.x, c.y - body,
-                                             juce::Colour (0xffbfc3c8), c.x, c.y + body, false));
+    g.setGradientFill (juce::ColourGradient (juce::Colour (0xff5d6066), c.x, c.y - body,
+                                             juce::Colour (0xff1b1d20), c.x, c.y + body, false));
     g.fillEllipse (c.x - body, c.y - body, body * 2.0f, body * 2.0f);
-    g.setColour (juce::Colour (0xff6c7178));
-    g.drawEllipse (c.x - body, c.y - body, body * 2.0f, body * 2.0f, 1.2f);
+    g.setColour (juce::Colour (0xff090a0b));
+    g.drawEllipse (c.x - body, c.y - body, body * 2.0f, body * 2.0f, 1.4f);
 
     // Tapa interior
     const float cap = body * 0.70f;
-    g.setGradientFill (juce::ColourGradient (juce::Colour (0xffcdd1d5), c.x, c.y - cap,
-                                             juce::Colour (0xfff6f7f8), c.x, c.y + cap, false));
+    g.setGradientFill (juce::ColourGradient (juce::Colour (0xff2a2c30), c.x, c.y - cap,
+                                             juce::Colour (0xff44474c), c.x, c.y + cap, false));
     g.fillEllipse (c.x - cap, c.y - cap, cap * 2.0f, cap * 2.0f);
-    g.setColour (juce::Colour (0xff9a9fa6));
+    g.setColour (juce::Colour (0xff6f737a));
     g.drawEllipse (c.x - cap, c.y - cap, cap * 2.0f, cap * 2.0f, 1.0f);
 
     // Indicador
     const float sa = std::sin (angle), ca = -std::cos (angle);
-    g.setColour (juce::Colour (0xff1d1f23));
+    g.setColour (juce::Colour (0xfff0f2f4));
     g.drawLine (c.x + sa * body * 0.30f, c.y + ca * body * 0.30f,
                 c.x + sa * body * 0.92f, c.y + ca * body * 0.92f, 3.2f);
 }
@@ -80,16 +107,26 @@ void RetroLookAndFeel::drawComboBox (juce::Graphics& g, int width, int height, b
                                      int, int, int, int, juce::ComboBox&)
 {
     const auto b = juce::Rectangle<float> (0.0f, 0.0f, (float) width, (float) height);
-    g.setColour (juce::Colour (0xffeef0f2));
+    g.setColour (juce::Colour (0xff1b1d20));
     g.fillRoundedRectangle (b, 4.0f);
-    g.setColour (juce::Colour (0xff6c7178));
+    g.setColour (juce::Colour (0xff50555c));
     g.drawRoundedRectangle (b.reduced (0.5f), 4.0f, 1.0f);
 
     juce::Path p;
     const float cx = (float) width - 12.0f, cy = (float) height * 0.5f;
     p.addTriangle (cx - 4.0f, cy - 2.0f, cx + 4.0f, cy - 2.0f, cx, cy + 3.0f);
-    g.setColour (inkColour);
+    g.setColour (textLight);
     g.fillPath (p);
+}
+
+void RetroLookAndFeel::drawButtonBackground (juce::Graphics& g, juce::Button& button,
+                                             const juce::Colour&, bool highlighted, bool down)
+{
+    const auto b = button.getLocalBounds().toFloat().reduced (0.5f);
+    g.setColour (down ? accentGreen : (highlighted ? juce::Colour (0xff2c2f33) : juce::Colour (0xff1b1d20)));
+    g.fillRoundedRectangle (b, 4.0f);
+    g.setColour (juce::Colour (0xff50555c));
+    g.drawRoundedRectangle (b, 4.0f, 1.0f);
 }
 
 //==============================================================================
@@ -98,34 +135,72 @@ void LcdComponent::paint (juce::Graphics& g)
     const auto b  = getLocalBounds().toFloat();
     const auto in = b.reduced (7.0f);
 
-    g.setColour (juce::Colour (0xff2a2d33));
+    g.setColour (juce::Colour (0xff050606));
     g.fillRoundedRectangle (b, 9.0f);
-    g.setColour (juce::Colour (0xff4a4e56));
+    g.setColour (juce::Colour (0xff3b3e44));
     g.drawRoundedRectangle (b.reduced (1.0f), 9.0f, 1.5f);
 
-    g.setGradientFill (juce::ColourGradient (juce::Colour (0xffd3e7fc), in.getX(), in.getY(),
-                                             juce::Colour (0xff9ec3ea), in.getX(), in.getBottom(), false));
+    g.setGradientFill (juce::ColourGradient (juce::Colour (0xff0f1d17), in.getX(), in.getY(),
+                                             juce::Colour (0xff07100c), in.getX(), in.getBottom(), false));
     g.fillRoundedRectangle (in, 4.0f);
 
-    // Líneas de escaneo
-    g.setColour (juce::Colour (0x0f000000));
-    for (float yy = in.getY(); yy < in.getBottom(); yy += 3.0f)
-        g.drawHorizontalLine ((int) yy, in.getX(), in.getRight());
+    // Cuadrícula
+    g.setColour (accentGreen.withAlpha (0.10f));
+    for (int i = 1; i < 8; ++i)
+        g.drawVerticalLine ((int) (in.getX() + in.getWidth() * (float) i / 8.0f), in.getY(), in.getBottom());
+    for (int i = 1; i < 4; ++i)
+        g.drawHorizontalLine ((int) (in.getY() + in.getHeight() * (float) i / 4.0f), in.getX(), in.getRight());
+    g.setColour (accentGreen.withAlpha (0.25f));
+    g.drawHorizontalLine ((int) in.getCentreY(), in.getX(), in.getRight());
 
-    const juce::Colour text (0xff17324f);
+    // Forma de onda del sonido de salida
+    const auto area = in.reduced (2.0f, 8.0f);
+    const int n = (int) scope.size();
+    if (n > 1)
+    {
+        juce::Path p;
+        const int pts = juce::jmax (2, (int) area.getWidth());
+        const float cy  = area.getCentreY();
+        const float amp = area.getHeight() * 0.5f;
+
+        for (int i = 0; i < pts; ++i)
+        {
+            const int idx = (int) ((double) i / (double) (pts - 1) * (double) (n - 1));
+            const float s = juce::jlimit (-1.0f, 1.0f, scope[(size_t) idx] * 1.8f);
+            const float px = area.getX() + area.getWidth() * (float) i / (float) (pts - 1);
+            const float py = cy - s * amp;
+            if (i == 0) p.startNewSubPath (px, py);
+            else        p.lineTo (px, py);
+        }
+
+        g.setColour (accentGreen.withAlpha (0.30f));
+        g.strokePath (p, juce::PathStrokeType (5.0f));
+        g.setColour (accentGreen.brighter (0.7f));
+        g.strokePath (p, juce::PathStrokeType (1.6f));
+    }
+
     const auto mono = juce::Font::getDefaultMonospacedFontName();
 
-    g.setColour (text.withAlpha (0.75f));
-    g.setFont (juce::Font (juce::FontOptions (mono, 12.0f, juce::Font::bold)));
-    g.drawText ("ACID303  //  BASS LINE", in.reduced (10.0f, 6.0f).removeFromTop (18.0f),
+    // Nombre del preset
+    g.setColour (accentGreen.brighter (0.5f).withAlpha (0.9f));
+    g.setFont (juce::Font (juce::FontOptions (mono, 11.0f, juce::Font::bold)));
+    g.drawText (presetName.toUpperCase(), in.reduced (8.0f, 5.0f).removeFromTop (14.0f),
                 juce::Justification::centredLeft);
 
-    g.setColour (text);
-    g.setFont (juce::Font (juce::FontOptions (mono, 26.0f, juce::Font::bold)));
-    g.drawText (name, in.withTrimmedTop (34.0f).removeFromTop (44.0f), juce::Justification::centred);
+    // Lectura de la perilla que se está moviendo
+    const double remaining = flashUntil - juce::Time::getMillisecondCounterHiRes();
+    if (remaining > 0.0)
+    {
+        const float alpha = juce::jlimit (0.0f, 1.0f, (float) (remaining / 400.0));
+        g.setColour (juce::Colour (0xff050606).withAlpha (0.65f * alpha));
+        g.fillRoundedRectangle (in.reduced (22.0f, 0.0f).removeFromBottom (28.0f).translated (0.0f, -4.0f), 4.0f);
 
-    g.setFont (juce::Font (juce::FontOptions (mono, 20.0f, juce::Font::plain)));
-    g.drawText (value, in.withTrimmedTop (80.0f).removeFromTop (34.0f), juce::Justification::centred);
+        g.setColour (juce::Colours::white.withAlpha (alpha));
+        g.setFont (juce::Font (juce::FontOptions (mono, 15.0f, juce::Font::bold)));
+        g.drawText (flashName + "  " + flashValue,
+                    in.reduced (22.0f, 0.0f).removeFromBottom (28.0f).translated (0.0f, -4.0f),
+                    juce::Justification::centred);
+    }
 }
 
 //==============================================================================
@@ -168,14 +243,162 @@ Acid303Editor::Acid303Editor (Acid303Processor& p)
     waveAtt      = std::make_unique<ComboBoxAttachment> (proc.apvts, "wave", waveBox);
     delayTimeAtt = std::make_unique<ComboBoxAttachment> (proc.apvts, "dtime", delayTimeBox);
 
+    // Presets
+    addAndMakeVisible (presetBox);
+    addAndMakeVisible (prevBtn);
+    addAndMakeVisible (nextBtn);
+    addAndMakeVisible (saveBtn);
+
+    rebuildPresetList();
+
+    presetBox.onChange = [this]
+    {
+        const int id = presetBox.getSelectedId();
+        if (id >= 1000)
+        {
+            const int idx = id - 1000;
+            if (idx < userFiles.size())
+                proc.loadUserPreset (userFiles[idx]);
+        }
+        else if (id >= 1)
+        {
+            proc.loadFactoryPreset (id - 1);
+        }
+
+        lcd.setPresetName (proc.getCurrentPresetName());
+        lcd.flash ("PRESET", proc.getCurrentPresetName().toUpperCase());
+    };
+
+    prevBtn.onClick = [this] { stepPreset (-1); };
+    nextBtn.onClick = [this] { stepPreset (1); };
+    saveBtn.onClick = [this] { askPresetNameAndSave(); };
+
+    lcd.setPresetName (proc.getCurrentPresetName());
     addAndMakeVisible (lcd);
 
     setSize (880, 540);
+    startTimerHz (30);
 }
 
 Acid303Editor::~Acid303Editor()
 {
+    stopTimer();
+
+    if (saveWindow != nullptr)
+    {
+        saveWindow->setLookAndFeel (nullptr);
+        saveWindow->exitModalState (0);
+    }
+
     setLookAndFeel (nullptr);
+}
+
+void Acid303Editor::timerCallback()
+{
+    constexpr int total = 3072, window = 1024, searchRange = 2048;
+
+    scopeSnap.resize ((size_t) total);
+    proc.copyScope (scopeSnap.data(), total);
+
+    // Disparo: primer cruce por cero ascendente para que la onda se vea estable
+    int start = 0;
+    for (int i = 1; i < searchRange; ++i)
+    {
+        if (scopeSnap[(size_t) (i - 1)] < 0.0f && scopeSnap[(size_t) i] >= 0.0f)
+        {
+            start = i;
+            break;
+        }
+    }
+
+    scopeWindow.assign (scopeSnap.begin() + start, scopeSnap.begin() + start + window);
+    lcd.setScope (scopeWindow);
+}
+
+void Acid303Editor::rebuildPresetList()
+{
+    presetBox.clear (juce::dontSendNotification);
+
+    const auto factory = Acid303Processor::getFactoryPresetNames();
+    presetBox.addSectionHeading ("Factory");
+    for (int i = 0; i < factory.size(); ++i)
+        presetBox.addItem (factory[i], 1 + i);
+
+    userFiles = proc.getUserPresetFiles();
+    if (userFiles.size() > 0)
+    {
+        presetBox.addSeparator();
+        presetBox.addSectionHeading ("User");
+        for (int j = 0; j < userFiles.size(); ++j)
+            presetBox.addItem (userFiles[j].getFileNameWithoutExtension(), 1000 + j);
+    }
+
+    const auto current = proc.getCurrentPresetName();
+    presetBox.setTextWhenNothingSelected (current);
+
+    int idToSelect = 0;
+    for (int i = 0; i < factory.size(); ++i)
+        if (factory[i] == current) idToSelect = 1 + i;
+    for (int j = 0; j < userFiles.size(); ++j)
+        if (userFiles[j].getFileNameWithoutExtension() == current) idToSelect = 1000 + j;
+
+    if (idToSelect > 0)
+        presetBox.setSelectedId (idToSelect, juce::dontSendNotification);
+}
+
+void Acid303Editor::stepPreset (int direction)
+{
+    const int n = presetBox.getNumItems();
+    if (n == 0)
+        return;
+
+    int idx = presetBox.getSelectedItemIndex();
+    idx = (idx + direction + n) % n;
+    presetBox.setSelectedItemIndex (idx, juce::sendNotification);
+}
+
+void Acid303Editor::askPresetNameAndSave()
+{
+    if (saveWindow != nullptr)
+        return;
+
+    auto* w = new juce::AlertWindow ("Guardar preset", "Nombre del preset:",
+                                     juce::MessageBoxIconType::NoIcon, this);
+    w->setLookAndFeel (&laf);
+    w->addTextEditor ("name", "", "");
+    w->addButton ("Guardar", 1, juce::KeyPress (juce::KeyPress::returnKey));
+    w->addButton ("Cancelar", 0, juce::KeyPress (juce::KeyPress::escapeKey));
+    saveWindow = w;
+
+    juce::Component::SafePointer<Acid303Editor> safeThis (this);
+
+    w->enterModalState (true,
+                        juce::ModalCallbackFunction::create ([safeThis, w] (int result)
+                        {
+                            if (result != 1 || safeThis.getComponent() == nullptr)
+                                return;
+
+                            safeThis->saveCurrentPreset (w->getTextEditorContents ("name"));
+                        }),
+                        true);
+}
+
+void Acid303Editor::saveCurrentPreset (juce::String name)
+{
+    name = name.trim();
+    if (name.isEmpty())
+        name = "User " + juce::String (userFiles.size() + 1);
+
+    if (proc.saveUserPreset (name))
+    {
+        rebuildPresetList();
+        lcd.setPresetName (proc.getCurrentPresetName());
+        lcd.flash ("SAVED", proc.getCurrentPresetName().toUpperCase());
+    }
+    else
+    {
+        lcd.flash ("ERROR", "NO SE GUARDO");
+    }
 }
 
 Acid303Editor::Knob* Acid303Editor::addKnob (const juce::String& paramId, const juce::String& labelText,
@@ -200,13 +423,15 @@ Acid303Editor::Knob* Acid303Editor::addKnob (const juce::String& paramId, const 
     auto* s = &k->slider;
     k->slider.onValueChange = [this, lcdName, s]
     {
-        lcd.setReadout (lcdName, s->getTextFromValue (s->getValue()));
+        // Solo mostrar la lectura cuando el usuario toca la perilla
+        if (s->isMouseOverOrDragging())
+            lcd.flash (lcdName, s->getTextFromValue (s->getValue()));
     };
 
     k->label.setText (labelText, juce::dontSendNotification);
     k->label.setJustificationType (juce::Justification::centred);
     k->label.setFont (makeFont (14.0f));
-    k->label.setColour (juce::Label::textColourId, inkColour);
+    k->label.setColour (juce::Label::textColourId, textDim);
     k->label.setInterceptsMouseClicks (false, false);
 
     addAndMakeVisible (k->slider);
@@ -274,21 +499,32 @@ void Acid303Editor::resized()
     waveBox.setBounds (oscB.getRight() - 12 - 104, oscB.getY() + 9, 104, 22);
     delayTimeBox.setBounds (dlyB.getRight() - 12 - 104, dlyB.getY() + 9, 104, 22);
 
-    logoRect    = { center.getX(), center.getY() + 6, center.getWidth(), 52 };
-    lcd.setBounds (center.getX() + 4, center.getY() + 66, center.getWidth() - 8, 150);
-    captionRect = { center.getX(), lcd.getBottom() + 8, center.getWidth(), 20 };
+    // Columna central: logo, barra de presets, pantalla
+    logoRect = { center.getX(), center.getY() + 2, center.getWidth(), 52 };
 
-    // Fondo con degradado y textura
+    auto bar = juce::Rectangle<int> (center.getX() + 4, center.getY() + 58, center.getWidth() - 8, 26);
+    prevBtn.setBounds (bar.removeFromLeft (28));
+    bar.removeFromLeft (4);
+    saveBtn.setBounds (bar.removeFromRight (54));
+    bar.removeFromRight (4);
+    nextBtn.setBounds (bar.removeFromRight (28));
+    bar.removeFromRight (4);
+    presetBox.setBounds (bar);
+
+    lcd.setBounds (center.getX() + 4, center.getY() + 92, center.getWidth() - 8, 146);
+    captionRect = { center.getX(), lcd.getBottom() + 6, center.getWidth(), 20 };
+
+    // Fondo negro con degradado y textura sutil
     background = juce::Image (juce::Image::ARGB, juce::jmax (1, getWidth()), juce::jmax (1, getHeight()), true);
     juce::Graphics ig (background);
-    ig.setGradientFill (juce::ColourGradient (juce::Colour (0xffeceef0), 0.0f, 0.0f,
-                                              juce::Colour (0xffcfd2d6), 0.0f, (float) getHeight(), false));
+    ig.setGradientFill (juce::ColourGradient (juce::Colour (0xff16171a), 0.0f, 0.0f,
+                                              juce::Colour (0xff070708), 0.0f, (float) getHeight(), false));
     ig.fillAll();
 
     juce::Random r (42);
     for (int i = 0; i < 7000; ++i)
     {
-        ig.setColour (juce::Colour::fromFloatRGBA (0.0f, 0.0f, 0.0f, r.nextFloat() * 0.045f));
+        ig.setColour (juce::Colour::fromFloatRGBA (1.0f, 1.0f, 1.0f, r.nextFloat() * 0.035f));
         ig.fillRect (r.nextInt (getWidth()), r.nextInt (getHeight()), 1, 1);
     }
 }
@@ -297,19 +533,23 @@ void Acid303Editor::drawPanel (juce::Graphics& g, const Panel& p)
 {
     const auto b = p.bounds.toFloat();
 
-    g.setColour (juce::Colour (0x30000000));
-    g.fillRoundedRectangle (b.translated (0.0f, 2.0f), 7.0f);
-    g.setColour (panelColour);
+    // Sombra
+    g.setColour (juce::Colour (0x99000000));
+    g.fillRoundedRectangle (b.translated (0.0f, 3.0f), 7.0f);
+
+    // Panel gris (se separa del fondo negro)
+    g.setGradientFill (juce::ColourGradient (juce::Colour (0xff35383d), b.getX(), b.getY(),
+                                             juce::Colour (0xff26282c), b.getX(), b.getBottom(), false));
     g.fillRoundedRectangle (b, 7.0f);
-    g.setColour (juce::Colour (0xffb0b5bb));
+    g.setColour (juce::Colour (0xff4b4f55));
     g.drawRoundedRectangle (b.reduced (0.5f), 7.0f, 1.0f);
 
     // Línea superior del encabezado
-    g.setColour (juce::Colour (0xff2a2c30));
+    g.setColour (juce::Colour (0xff8b9097));
     g.fillRect (b.getX() + 10.0f, b.getY() + 8.0f, b.getWidth() - 20.0f, 2.0f);
 
     // Título
-    g.setColour (inkColour);
+    g.setColour (textLight);
     g.setFont (makeFont (16.0f, juce::Font::bold));
     g.drawText (p.title, p.bounds.getX() + 12, p.bounds.getY() + 12, 180, 20,
                 juce::Justification::centredLeft);
@@ -320,7 +560,7 @@ void Acid303Editor::drawPanel (juce::Graphics& g, const Panel& p)
     const float ex    = (float) p.bounds.getRight() - 12.0f - (float) p.reserveRight;
     const float sy    = (float) p.bounds.getY() + 14.0f;
 
-    g.setColour (juce::Colour (0xff9aa0a7));
+    g.setColour (juce::Colour (0xff5a5f66));
     for (float xx = sx; xx < ex - 8.0f; xx += 6.0f)
         g.drawLine (xx, sy + 16.0f, xx + 8.0f, sy, 1.6f);
 }
@@ -333,11 +573,11 @@ void Acid303Editor::paint (juce::Graphics& g)
         drawPanel (g, p);
 
     // Logo
-    g.setColour (inkColour);
-    g.setFont (makeFont (44.0f, juce::Font::bold | juce::Font::italic));
-    g.drawText ("acid303", logoRect, juce::Justification::centred);
+    g.setColour (textLight);
+    g.setFont (makeFont (46.0f, juce::Font::bold | juce::Font::italic));
+    g.drawText ("MAZVA", logoRect, juce::Justification::centred);
 
-    g.setColour (juce::Colour (0xff6c7178));
+    g.setColour (juce::Colour (0xff8a8f96));
     g.setFont (makeFont (12.0f));
     g.drawText ("monophonic bass synthesizer", captionRect, juce::Justification::centred);
 }

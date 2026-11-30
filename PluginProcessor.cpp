@@ -1,5 +1,6 @@
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
+#include <algorithm>
 #include <cmath>
 
 namespace
@@ -22,12 +23,62 @@ namespace
         const float fr = readPos - (float) i0;
         return buf[(size_t) i0] * (1.0f - fr) + buf[(size_t) i1] * fr;
     }
+
+    // Presets de fábrica: lo que no se menciona vuelve al valor por defecto
+    struct FactoryPreset
+    {
+        const char* name;
+        std::vector<std::pair<const char*, float>> values;
+    };
+
+    const std::vector<FactoryPreset>& factoryPresets()
+    {
+        static const std::vector<FactoryPreset> presets =
+        {
+            { "Init", {} },
+
+            { "Classic Acid",
+              { { "wave", 0.0f }, { "cutoff", 350.0f }, { "reso", 0.80f }, { "envmod", 0.70f },
+                { "decay", 0.25f }, { "accent", 0.70f }, { "slide", 80.0f }, { "dist", 0.35f },
+                { "sub", 0.15f }, { "thick", 0.10f }, { "drift", 0.20f },
+                { "dmix", 0.20f }, { "dtime", 2.0f }, { "dfb", 0.35f }, { "rmix", 0.10f } } },
+
+            { "Squelch",
+              { { "wave", 0.0f }, { "cutoff", 220.0f }, { "reso", 0.92f }, { "envmod", 0.85f },
+                { "decay", 0.18f }, { "accent", 0.85f }, { "slide", 60.0f }, { "dist", 0.50f },
+                { "sub", 0.20f }, { "thick", 0.20f }, { "drift", 0.25f },
+                { "dmix", 0.25f }, { "dtime", 2.0f }, { "dfb", 0.40f }, { "rmix", 0.12f } } },
+
+            { "Techno Rumble",
+              { { "wave", 1.0f }, { "cutoff", 160.0f }, { "reso", 0.45f }, { "envmod", 0.35f },
+                { "decay", 0.40f }, { "accent", 0.40f }, { "slide", 90.0f }, { "dist", 0.45f },
+                { "sub", 0.70f }, { "thick", 0.40f }, { "drift", 0.15f },
+                { "dmix", 0.15f }, { "dtime", 1.0f }, { "dfb", 0.30f },
+                { "rsize", 0.70f }, { "rmix", 0.25f } } },
+
+            { "Hard Stab",
+              { { "wave", 1.0f }, { "cutoff", 900.0f }, { "reso", 0.60f }, { "envmod", 0.80f },
+                { "decay", 0.15f }, { "accent", 0.90f }, { "slide", 40.0f }, { "dist", 0.60f },
+                { "sub", 0.25f }, { "thick", 0.50f }, { "drift", 0.20f },
+                { "dmix", 0.30f }, { "dtime", 1.0f }, { "dfb", 0.50f }, { "rmix", 0.20f } } },
+
+            { "Deep Dub",
+              { { "wave", 0.0f }, { "cutoff", 250.0f }, { "reso", 0.55f }, { "envmod", 0.40f },
+                { "decay", 0.60f }, { "accent", 0.30f }, { "slide", 120.0f }, { "dist", 0.15f },
+                { "sub", 0.50f }, { "thick", 0.30f }, { "drift", 0.35f },
+                { "dmix", 0.40f }, { "dtime", 3.0f }, { "dfb", 0.55f },
+                { "rsize", 0.80f }, { "rmix", 0.35f } } }
+        };
+        return presets;
+    }
 }
 
 Acid303Processor::Acid303Processor()
     : AudioProcessor (BusesProperties().withOutput ("Output", juce::AudioChannelSet::stereo(), true)),
       apvts (*this, nullptr, "PARAMS", createLayout())
 {
+    for (auto& s : scopeBuf)
+        s.store (0.0f);
 }
 
 juce::AudioProcessorValueTreeState::ParameterLayout Acid303Processor::createLayout()
@@ -301,8 +352,114 @@ void Acid303Processor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mid
 
     if (R != nullptr) reverb.processStereo (L, R, numSamples);
     else              reverb.processMono (L, numSamples);
+
+    // Alimentar el osciloscopio con la salida final
+    int w = scopeWrite.load (std::memory_order_relaxed);
+    for (int i = 0; i < numSamples; ++i)
+    {
+        const float s = R != nullptr ? 0.5f * (L[i] + R[i]) : L[i];
+        scopeBuf[(size_t) ((w + i) & (scopeSize - 1))].store (s, std::memory_order_relaxed);
+    }
+    scopeWrite.store ((w + numSamples) & (scopeSize - 1), std::memory_order_release);
 }
 
+void Acid303Processor::copyScope (float* dest, int numToCopy) const
+{
+    numToCopy = juce::jlimit (1, scopeSize, numToCopy);
+    const int w = scopeWrite.load (std::memory_order_acquire);
+    for (int k = 0; k < numToCopy; ++k)
+        dest[k] = scopeBuf[(size_t) ((w - numToCopy + k) & (scopeSize - 1))].load (std::memory_order_relaxed);
+}
+
+//==============================================================================
+// Presets
+
+juce::StringArray Acid303Processor::getFactoryPresetNames()
+{
+    juce::StringArray names;
+    for (const auto& p : factoryPresets())
+        names.add (p.name);
+    return names;
+}
+
+void Acid303Processor::loadFactoryPreset (int index)
+{
+    const auto& list = factoryPresets();
+    if (index < 0 || index >= (int) list.size())
+        return;
+
+    // Primero todo a valores por defecto
+    for (auto* prm : getParameters())
+        if (auto* rp = dynamic_cast<juce::RangedAudioParameter*> (prm))
+            rp->setValueNotifyingHost (rp->getDefaultValue());
+
+    for (const auto& v : list[(size_t) index].values)
+        if (auto* rp = apvts.getParameter (v.first))
+            rp->setValueNotifyingHost (rp->convertTo0to1 (v.second));
+
+    currentPresetName = list[(size_t) index].name;
+}
+
+juce::File Acid303Processor::getUserPresetDir() const
+{
+    return juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory)
+               .getChildFile ("MAZVA")
+               .getChildFile ("Presets");
+}
+
+juce::Array<juce::File> Acid303Processor::getUserPresetFiles() const
+{
+    auto dir = getUserPresetDir();
+    juce::Array<juce::File> files;
+    if (dir.isDirectory())
+        files = dir.findChildFiles (juce::File::findFiles, false, "*.mazvapreset");
+
+    std::sort (files.begin(), files.end(), [] (const juce::File& a, const juce::File& b)
+    {
+        return a.getFileName().compareIgnoreCase (b.getFileName()) < 0;
+    });
+    return files;
+}
+
+bool Acid303Processor::saveUserPreset (const juce::String& name)
+{
+    auto dir = getUserPresetDir();
+    if (! dir.createDirectory().wasOk())
+        return false;
+
+    const auto legal = juce::File::createLegalFileName (name.trim());
+    if (legal.isEmpty())
+        return false;
+
+    auto file = dir.getChildFile (legal + ".mazvapreset");
+
+    apvts.state.setProperty ("presetName", legal, nullptr);
+    if (auto xml = apvts.copyState().createXml())
+    {
+        if (xml->writeTo (file))
+        {
+            currentPresetName = legal;
+            return true;
+        }
+    }
+    return false;
+}
+
+bool Acid303Processor::loadUserPreset (const juce::File& file)
+{
+    if (auto xml = juce::XmlDocument::parse (file))
+    {
+        if (xml->hasTagName (apvts.state.getType()))
+        {
+            apvts.replaceState (juce::ValueTree::fromXml (*xml));
+            currentPresetName = file.getFileNameWithoutExtension();
+            return true;
+        }
+    }
+    return false;
+}
+
+//==============================================================================
 juce::AudioProcessorEditor* Acid303Processor::createEditor()
 {
     return new Acid303Editor (*this);
@@ -310,6 +467,7 @@ juce::AudioProcessorEditor* Acid303Processor::createEditor()
 
 void Acid303Processor::getStateInformation (juce::MemoryBlock& destData)
 {
+    apvts.state.setProperty ("presetName", currentPresetName, nullptr);
     if (auto xml = apvts.copyState().createXml())
         copyXmlToBinary (*xml, destData);
 }
@@ -317,8 +475,13 @@ void Acid303Processor::getStateInformation (juce::MemoryBlock& destData)
 void Acid303Processor::setStateInformation (const void* data, int sizeInBytes)
 {
     if (auto xml = getXmlFromBinary (data, sizeInBytes))
+    {
         if (xml->hasTagName (apvts.state.getType()))
+        {
             apvts.replaceState (juce::ValueTree::fromXml (*xml));
+            currentPresetName = apvts.state.getProperty ("presetName", "Init").toString();
+        }
+    }
 }
 
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter()
